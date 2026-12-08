@@ -13,3 +13,4 @@ fastembed
 tqdm
 python-multipart
 ddgs
+pyinstaller
