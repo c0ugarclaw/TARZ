@@ -1,4 +1,5 @@
 import os
+import sys
 import re
 import shutil
 import json
@@ -24,16 +25,23 @@ from qdrant_client.models import Distance, VectorParams, Filter, FieldCondition,
 
 from models_registry import CURATED_MODELS
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-DB_PATH = os.path.join(BASE_DIR, "qdrant_db")
-DIST_DIR = os.path.join(BASE_DIR, "frontend", "dist")
+if getattr(sys, "frozen", False):
+    BASE_DIR = sys._MEIPASS
+    USER_DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "TARZ")
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    USER_DATA_DIR = BASE_DIR
+
+DATA_DIR = os.path.join(USER_DATA_DIR, "data")
+DB_PATH = os.path.join(USER_DATA_DIR, "qdrant_db")
+DIST_DIR = os.environ.get("TARZ_STATIC_DIR", os.path.join(BASE_DIR, "frontend", "dist"))
 
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 DEFAULT_MODEL = "qwen2.5:3b"
 OLLAMA_BASE_URL = "http://localhost:11434"
 
 os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(DB_PATH, exist_ok=True)
 
 app = FastAPI(title="T.A.R.Z — 16-Bit Notebook Terminal")
 

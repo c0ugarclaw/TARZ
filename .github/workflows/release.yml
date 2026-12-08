@@ -1,4 +1,4 @@
-name: Build & Publish T.A.R.Z Release
+name: Build & Publish TARZ Windows Installer
 
 on:
   push:
@@ -9,46 +9,55 @@ permissions:
   contents: write
 
 jobs:
-  build-release:
-    runs-on: ubuntu-latest
+  build-windows-exe:
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
 
-      - name: Build 16-bit React frontend
+      - name: Build React Frontend
         working-directory: frontend
         run: |
-          npm ci
+          npm install
           npm run build
 
-      - name: Package clean release ZIP
+      - name: Install Python Dependencies & PyInstaller
         run: |
-          mkdir -p release_pkg/TARZ/frontend
-          cp app.py models_registry.py requirements.txt install_and_run.bat install_and_run.sh README.md release_pkg/TARZ/
-          cp -r frontend/dist release_pkg/TARZ/frontend/dist
-          cd release_pkg
-          zip -r "../TARZ-${{ github.ref_name }}.zip" TARZ
+          pip install --prefer-binary -r requirements.txt
+          pip install pyinstaller
 
-      - name: Create GitHub Release & Upload ZIP
+      - name: Bundle Standalone EXE with PyInstaller
+        run: |
+          pyinstaller --noconfirm --onedir --console `
+            --name "TARZ" `
+            --icon "assets/tarz.ico" `
+            --add-data "frontend/dist;frontend/dist" `
+            --hidden-import "models_registry" `
+            --collect-all "fastembed" `
+            --collect-all "rapidocr_onnxruntime" `
+            --collect-all "qdrant_client" `
+            launcher.py
+
+      - name: Install Inno Setup & Compile Setup.exe
+        run: |
+          choco install innosetup -y
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+
+      - name: Publish GitHub Release with Setup.exe
         uses: softprops/action-gh-release@v2
         with:
-          files: TARZ-${{ github.ref_name }}.zip
-          name: T.A.R.Z ${{ github.ref_name }} (Beta)
-          prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') }}
-          body: |
-            ### T.A.R.Z — 16-Bit Notebook & Exam Prep Terminal (${{ github.ref_name }})
-            > **BETA RELEASE** — Feedback and bug reports are welcome in the Issues tab!  
-            > *Made by **C0UGARCLAW***
-
-            #### Quick Start (No Node.js Required!)
-            1. Download and extract **`TARZ-${{ github.ref_name }}.zip`**.
-            2. Ensure **Python 3.10+** and **[Ollama](https://ollama.com/)** are installed.
-            3. Run **`install_and_run.bat`** (Windows) or **`./install_and_run.sh`** (macOS/Linux).
+          name: "TARZ ${{ github.ref_name }}"
+          prerelease: false
+          make_latest: true
+          files: dist_installer/*.exe

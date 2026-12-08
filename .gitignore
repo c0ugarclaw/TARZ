@@ -1,15 +1,39 @@
-# Python
-venv/
+# Python & Virtual Environment
 .venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
 
-# Local User Data & Vector Store
-data/
-qdrant_db/
+# PyInstaller & Inno Setup Build Artifacts
+dist/
+build/
+dist_installer/
+*.spec
 
-# Node / Frontend
+# Node / React Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TARZ Local Runtime Data (PDFs & Vector DB)
+data/
+qdrant_db/
+*.db
+*.sqlite3
+
+# Environment & Secrets
+.env
+.env.*
+
+# IDE & OS Files
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
