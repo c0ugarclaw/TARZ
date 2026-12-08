@@ -1,0 +1,15 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local User Data & Vector Store
+data/
+qdrant_db/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+Thumbs.db

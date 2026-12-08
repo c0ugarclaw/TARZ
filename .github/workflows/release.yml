@@ -1,0 +1,52 @@
+name: Build & Publish T.A.R.Z Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build 16-bit React frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package clean release ZIP
+        run: |
+          mkdir -p release_pkg/TARZ/frontend
+          cp app.py models_registry.py requirements.txt install_and_run.bat install_and_run.sh README.md release_pkg/TARZ/
+          cp -r frontend/dist release_pkg/TARZ/frontend/dist
+          cd release_pkg
+          zip -r "../TARZ-${{ github.ref_name }}.zip" TARZ
+
+      - name: Create GitHub Release & Upload ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          files: TARZ-${{ github.ref_name }}.zip
+          name: T.A.R.Z ${{ github.ref_name }}
+          body: |
+            ### T.A.R.Z — 16-Bit Notebook & Exam Prep Terminal (${{ github.ref_name }})
+            *Made by **C0UGARCLAW***
+
+            #### Quick Start (No Node.js Required!)
+            1. Download and extract **`TARZ-${{ github.ref_name }}.zip`**.
+            2. Ensure **Python 3.10+** and **[Ollama](https://ollama.com/)** are installed.
+            3. Run **`install_and_run.bat`** (Windows) or **`./install_and_run.sh`** (macOS/Linux).

@@ -1,0 +1,42 @@
+CURATED_MODELS = [
+    {
+        "id": "qwen2.5:3b",
+        "name": "Qwen 2.5 (3B)",
+        "tag": "FAST",
+        "size": "1.9 GB",
+        "description": "Balanced speed and accuracy for daily syllabus Q&A.",
+        "provider": "ollama",
+    },
+    {
+        "id": "qwen2.5:7b",
+        "name": "Qwen 2.5 (7B)",
+        "tag": "PRO",
+        "size": "4.7 GB",
+        "description": "Deeper synthesis for complex exam topics and multi-source notes.",
+        "provider": "ollama",
+    },
+    {
+        "id": "deepseek-r1:7b",
+        "name": "DeepSeek R1 (7B)",
+        "tag": "LOGIC",
+        "size": "4.7 GB",
+        "description": "Step-by-step reasoning for math, geophysics, and proofs.",
+        "provider": "ollama",
+    },
+    {
+        "id": "llama3.2:3b",
+        "name": "Llama 3.2 (3B)",
+        "tag": "LITE",
+        "size": "2.0 GB",
+        "description": "Crisp summaries and flashcards on low-RAM laptops.",
+        "provider": "ollama",
+    },
+    {
+        "id": "gemma2:9b",
+        "name": "Gemma 2 (9B)",
+        "tag": "DEEP",
+        "size": "5.4 GB",
+        "description": "Rich, well-structured explanations and essay outlines.",
+        "provider": "ollama",
+    },
+]

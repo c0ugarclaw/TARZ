@@ -1,0 +1,285 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Press+Start+2P&family=Share+Tech+Mono&family=Silkscreen:wght@400;700&display=swap');
+@import "tailwindcss";
+
+/* =========================================
+   TYPOGRAPHY & ROBOTIC TERMINAL FONTS
+   ========================================= */
+body {
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: -0.015em;
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+textarea,
+select {
+  font-family: 'Share Tech Mono', 'JetBrains Mono', monospace;
+  letter-spacing: 0.03em;
+}
+
+.font-pixel-title {
+  font-family: 'Press Start 2P', monospace;
+}
+
+.font-pixel-ui {
+  font-family: 'Silkscreen', monospace;
+}
+
+/* =========================================
+   T.A.R.Z WORDMARK & 16-BIT STEPPED HOP
+   ========================================= */
+.tarz-wordmark-dark {
+  color: #10b981;
+  text-shadow: 2px 2px 0px #000000, 0 0 8px rgba(16, 185, 129, 0.35);
+}
+
+.tarz-wordmark-light {
+  color: #047857;
+  text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.22);
+}
+
+@keyframes tarzPixelHop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.tarz-char {
+  display: inline-block;
+  animation: tarzPixelHop 1.4s steps(2, end) infinite;
+}
+
+/* =========================================
+   16-BIT PIXEL CONTAINERS & CRT SCANLINES
+   ========================================= */
+.pixel-box {
+  border-width: 2px;
+  box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.45);
+}
+
+.pixel-box-sm {
+  border-width: 2px;
+  box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.35);
+}
+
+.pixel-btn {
+  border-width: 2px;
+  box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.45);
+  transition: transform 0.05s steps(1);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.crt-scanlines {
+  background-image: linear-gradient(
+    rgba(18, 16, 16, 0) 50%,
+    rgba(0, 0, 0, 0.22) 50%
+  );
+  background-size: 100% 4px;
+}
+
+/* =========================================
+   16-BIT PIXELATED SCROLLBARS
+   ========================================= */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #10b981 #18181b;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: #18181b;
+  border-left: 2px solid #3f3f46;
+  border-top: 2px solid #3f3f46;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #059669;
+  border: 2px solid #34d399;
+  border-radius: 0px;
+  box-shadow: inset -2px -2px 0px #064e3b;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #10b981;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: #34d399;
+}
+
+::-webkit-scrollbar-corner {
+  background: #18181b;
+  border: 2px solid #3f3f46;
+}
+
+/* =========================================
+   STREAMING CHASER BORDER & PIXEL ANIMATIONS
+   ========================================= */
+@keyframes chaserShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.pixel-chaser-wrapper {
+  padding: 2px;
+  background: linear-gradient(90deg, #047857, #34d399, #047857);
+  background-size: 200% 200%;
+  animation: chaserShift 1.4s steps(4) infinite;
+}
+
+@keyframes pixelPop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-pixel-pop {
+  animation: pixelPop 0.12s steps(2) forwards;
+}
+
+@keyframes pixelSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.animate-pixel-sweep {
+  animation: pixelSweep 1.2s steps(12) infinite;
+}
+
+@keyframes pixelCursor {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-pixel-cursor {
+  animation: pixelCursor 0.8s steps(1) infinite;
+}
+
+/* =========================================
+   MARKDOWN & KATEX PROSE STYLING
+   ========================================= */
+.pixel-prose h1,
+.pixel-prose h2,
+.pixel-prose h3 {
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  color: #10b981;
+  margin-top: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.pixel-prose h3 {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+.pixel-prose p {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+  margin-bottom: 0.6rem;
+  line-height: 1.65;
+}
+
+.pixel-prose ul {
+  list-style-type: square;
+  padding-left: 1.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.pixel-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.pixel-prose li {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+  margin-bottom: 0.35rem;
+  line-height: 1.6;
+}
+
+.pixel-prose strong {
+  color: #10b981;
+  font-weight: 700;
+}
+
+.pixel-prose code {
+  font-family: 'Silkscreen', monospace;
+  font-size: 0.78rem;
+  padding: 0.1rem 0.35rem;
+  background-color: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+.pixel-prose pre {
+  padding: 0.75rem;
+  margin: 0.65rem 0;
+  overflow-x: auto;
+  background-color: rgba(0, 0, 0, 0.35);
+  border: 2px solid rgba(128, 128, 128, 0.4);
+}
+
+.pixel-prose pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.pixel-prose .katex-display {
+  margin: 0.85rem 0;
+  padding: 0.65rem 0.85rem;
+  overflow-x: auto;
+  background-color: rgba(16, 185, 129, 0.12);
+  border-left: 3px solid #10b981;
+}
+
+/* =========================================
+   16-BIT MATRIX RAIN LOADER
+   ========================================= */
+@keyframes matrixFall {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(260%);
+    opacity: 0;
+  }
+}
+
+.matrix-column {
+  animation: matrixFall var(--fall-dur, 1.8s) steps(12) infinite;
+  animation-delay: var(--fall-delay, 0s);
+}
