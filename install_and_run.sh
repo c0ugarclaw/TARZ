@@ -5,32 +5,36 @@ echo "==================================================="
 echo "  T.A.R.Z OS v1.6 // MADE BY C0UGARCLAW"
 echo "==================================================="
 
-# 1. Python venv
 if [ ! -d "venv" ]; then
   echo "[1/4] Creating Python virtual environment..."
   python3 -m venv venv
 fi
 source venv/bin/activate
 
-# 2. Backend dependencies
-echo "[2/4] Installing backend dependencies..."
-pip install --upgrade pip -q
-pip install -r requirements.txt -q
+if [ ! -f "venv/.deps_installed" ]; then
+  echo "[2/4] First-time setup: Installing backend packages..."
+  pip install --prefer-binary -r requirements.txt
+  touch "venv/.deps_installed"
+else
+  echo "[2/4] Backend packages already installed. Skipping pip check."
+fi
 
-# 3. Frontend build
 if [ ! -d "frontend/dist" ]; then
   echo "[3/4] Building 16-bit React frontend..."
   cd frontend
   npm install
   npm run build
   cd ..
+else
+  echo "[3/4] Frontend build ready."
 fi
 
-# 4. Pull default Ollama model if installed
 if command -v ollama >/dev/null 2>&1; then
   if ! ollama list | grep -q "qwen2.5:3b"; then
     echo "[4/4] Pulling default model qwen2.5:3b..."
     ollama pull qwen2.5:3b
+  else
+    echo "[4/4] Ollama model qwen2.5:3b ready."
   fi
 else
   echo "[WARNING] Ollama not found. Install it from https://ollama.com"
