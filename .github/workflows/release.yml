@@ -59,5 +59,4 @@ jobs:
         with:
           name: "TARZ ${{ github.ref_name }}"
           prerelease: false
-          make_latest: true
           files: dist_installer/*.exe
