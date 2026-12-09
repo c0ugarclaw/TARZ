@@ -9,7 +9,6 @@ langchain-ollama
 qdrant-client
 pymupdf
 rapidocr_onnxruntime
-fastembed
 tqdm
 python-multipart
 ddgs

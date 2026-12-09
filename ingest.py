@@ -4,7 +4,7 @@ from tqdm import tqdm
 from rapidocr_onnxruntime import RapidOCR
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import FastEmbedEmbeddings
+from langchain_ollama import OllamaEmbeddings
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams
@@ -12,7 +12,9 @@ from qdrant_client.models import Distance, VectorParams
 DATA_DIR = "./data"
 DB_PATH = "./qdrant_db"
 COLLECTION_NAME = "tarz_syllabus"
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+EMBEDDING_MODEL = "nomic-embed-text"
+EMBEDDING_DIM = 768
+OLLAMA_BASE_URL = "http://localhost:11434"
 
 
 def extract_page_text(page: fitz.Page, ocr_engine: RapidOCR) -> str:
@@ -34,8 +36,8 @@ def main():
         print(f"Put your PDF files inside '{DATA_DIR}' and run again.")
         return
 
-    print("Loading FastEmbed & RapidOCR...")
-    embeddings = FastEmbedEmbeddings(model_name=EMBEDDING_MODEL)
+    print("Loading Ollama Embeddings & RapidOCR...")
+    embeddings = OllamaEmbeddings(model=EMBEDDING_MODEL, base_url=OLLAMA_BASE_URL)
     ocr_engine = RapidOCR()
     splitter = RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80)
 
@@ -63,7 +65,7 @@ def main():
     if not client.collection_exists(COLLECTION_NAME):
         client.create_collection(
             collection_name=COLLECTION_NAME,
-            vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+            vectors_config=VectorParams(size=EMBEDDING_DIM, distance=Distance.COSINE),
         )
 
     vector_store = QdrantVectorStore(

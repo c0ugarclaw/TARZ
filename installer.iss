@@ -1,6 +1,6 @@
 [Setup]
 AppName=TARZ
-AppVersion=1.0.0-beta.3
+AppVersion=1.0.0-beta.4
 AppPublisher=C0UGARCLAW
 DefaultDirName={autopf}\TARZ
 DefaultGroupName=TARZ
@@ -14,7 +14,7 @@ UninstallDisplayIcon={app}\tarz.ico
 Compression=lzma2/fast
 SolidCompression=yes
 OutputDir=dist_installer
-OutputBaseFilename=TARZ-Setup-v1.0.0-beta.3
+OutputBaseFilename=TARZ-Setup-v1.0.0-beta.4
 WizardStyle=modern
 PrivilegesRequired=lowest
 
@@ -24,6 +24,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "dist\TARZ\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "assets\tarz.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "setup_ollama_env.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\TARZ"; Filename: "{app}\TARZ.exe"; IconFilename: "{app}\tarz.ico"
@@ -35,28 +36,13 @@ Filename: "{app}\TARZ.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\TARZ"
+Type: filesandordirs; Name: "{userappdata}\TARZ"
+Type: filesandordirs; Name: "{%USERPROFILE}\.tarz"
+Type: filesandordirs; Name: "{app}"
 
 [Code]
 var
-  DownloadPage: TDownloadWizardPage;
-  InstallProgressPage: TOutputProgressWizardPage;
-
-function IsOllamaInstalled(): Boolean;
-var
-  LocalOllama: String;
-begin
-  LocalOllama := ExpandConstant('{localappdata}\Programs\Ollama\ollama.exe');
-  Result := FileExists(LocalOllama) or FileExists('C:\Program Files\Ollama\ollama.exe');
-end;
-
-function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
-begin
-  if ProgressMax <> 0 then
-    Log(Format('Downloading Ollama: %d of %d bytes', [Progress, ProgressMax]))
-  else
-    Log(Format('Downloading Ollama: %d bytes', [Progress]));
-  Result := True;
-end;
+  EnvProgressPage: TOutputProgressWizardPage;
 
 procedure InitializeWizard();
 begin
@@ -109,56 +95,51 @@ begin
   WizardForm.DirEdit.Font.Name := 'Consolas';
   WizardForm.DirEdit.Font.Color := $001E2906;
 
-  DownloadPage := CreateDownloadPage(
-    'Installing AI Engine (Ollama)',
-    'TARZ requires Ollama to run local AI models offline. Downloading now...',
-    @OnDownloadProgress
-  );
-
-  InstallProgressPage := CreateOutputProgressPage(
-    'Installing AI Engine (Ollama)',
-    'Configuring Ollama background service on your PC...'
+  EnvProgressPage := CreateOutputProgressPage(
+    'Setting up Ollama environments',
+    'Checking Ollama runtime and required AI models in terminal...'
   );
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
-  TempSetup: String;
+  ScriptPath, Params: String;
 begin
-  if (CurStep = ssPostInstall) and (not IsOllamaInstalled()) then
+  if CurStep = ssPostInstall then
   begin
-    TempSetup := ExpandConstant('{tmp}\OllamaSetup.exe');
+    ScriptPath := ExpandConstant('{app}\setup_ollama_env.ps1');
+    Params := Format('-NoProfile -ExecutionPolicy Bypass -File "%s"', [ScriptPath]);
 
-    // Step 1: Show native Inno Setup download progress bar (MB & %)
-    DownloadPage.Clear;
-    DownloadPage.Add('https://ollama.com/download/OllamaSetup.exe', 'OllamaSetup.exe', '');
-    DownloadPage.Show;
+    EnvProgressPage.SetText(
+      'Setting up Ollama environments...',
+      'Please follow progress in the terminal window and press any key when finished.'
+    );
+    EnvProgressPage.SetProgress(50, 100);
+    EnvProgressPage.Show;
     try
-      try
-        DownloadPage.Download;
-      except
-        MsgBox('Could not download Ollama automatically (check your internet connection).' #13#10 +
-               'You can install it manually anytime from https://ollama.com', mbInformation, MB_OK);
-        DownloadPage.Hide;
-        Exit;
-      end;
+      // Opens visible PowerShell terminal and waits until user presses any key to close it
+      Exec('powershell.exe', Params, '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode);
+      EnvProgressPage.SetProgress(100, 100);
     finally
-      DownloadPage.Hide;
+      EnvProgressPage.Hide;
     end;
+  end;
+end;
 
-    // Step 2: Show native Inno Setup installation progress bar while Ollama installs
-    if FileExists(TempSetup) then
-    begin
-      InstallProgressPage.SetText('Installing Ollama AI Engine (please wait)...', 'Running silent setup...');
-      InstallProgressPage.SetProgress(50, 100);
-      InstallProgressPage.Show;
-      try
-        Exec(TempSetup, '/VERYSILENT /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-        InstallProgressPage.SetProgress(100, 100);
-      finally
-        InstallProgressPage.Hide;
-      end;
-    end;
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Exec('taskkill.exe', '/F /IM TARZ.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(500);
+  end
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    DelTree(ExpandConstant('{localappdata}\TARZ'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\TARZ'), True, True, True);
+    DelTree(ExpandConstant('{%USERPROFILE}\.tarz'), True, True, True);
   end;
 end;

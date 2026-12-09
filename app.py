@@ -16,9 +16,8 @@ from pydantic import BaseModel
 from rapidocr_onnxruntime import RapidOCR
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import FastEmbedEmbeddings
 from langchain_qdrant import QdrantVectorStore
-from langchain_ollama import ChatOllama
+from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_core.prompts import ChatPromptTemplate
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, Filter, FieldCondition, MatchValue
@@ -36,7 +35,8 @@ DATA_DIR = os.path.join(USER_DATA_DIR, "data")
 DB_PATH = os.path.join(USER_DATA_DIR, "qdrant_db")
 DIST_DIR = os.environ.get("TARZ_STATIC_DIR", os.path.join(BASE_DIR, "frontend", "dist"))
 
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+EMBEDDING_MODEL = "nomic-embed-text"
+EMBEDDING_DIM = 768
 DEFAULT_MODEL = "qwen2.5:3b"
 OLLAMA_BASE_URL = "http://localhost:11434"
 
@@ -52,7 +52,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-embeddings = FastEmbedEmbeddings(model_name=EMBEDDING_MODEL)
+embeddings = OllamaEmbeddings(model=EMBEDDING_MODEL, base_url=OLLAMA_BASE_URL)
 client = QdrantClient(path=DB_PATH)
 
 _ocr_engine = None
@@ -81,7 +81,7 @@ def get_vector_store(notebook_id: str) -> QdrantVectorStore:
     if not client.collection_exists(col_name):
         client.create_collection(
             collection_name=col_name,
-            vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+            vectors_config=VectorParams(size=EMBEDDING_DIM, distance=Distance.COSINE),
         )
     return QdrantVectorStore(
         client=client,
@@ -217,7 +217,7 @@ async def list_models():
         catalog.append({**item, "installed": is_installed})
 
     for name in sorted(installed_names):
-        if name not in curated_ids:
+        if name not in curated_ids and not name.startswith(EMBEDDING_MODEL):
             catalog.append({
                 "id": name,
                 "name": name,
