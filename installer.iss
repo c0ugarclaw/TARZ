@@ -1,6 +1,6 @@
 [Setup]
 AppName=TARZ
-AppVersion=1.0.0-beta.2
+AppVersion=1.0.0-beta.3
 AppPublisher=C0UGARCLAW
 DefaultDirName={autopf}\TARZ
 DefaultGroupName=TARZ
@@ -14,7 +14,7 @@ UninstallDisplayIcon={app}\tarz.ico
 Compression=lzma2/fast
 SolidCompression=yes
 OutputDir=dist_installer
-OutputBaseFilename=TARZ-Setup-v1.0.0-beta.2
+OutputBaseFilename=TARZ-Setup-v1.0.0-beta.3
 WizardStyle=modern
 PrivilegesRequired=lowest
 
