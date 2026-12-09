@@ -3,9 +3,15 @@
 
   <br /><br />
 
-  <!-- Release & Status Badges -->
+  <!-- Release, License & Community Badges -->
   <a href="../../releases">
-    <img src="https://img.shields.io/badge/RELEASE-v1.0.0--BETA.2-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Release" />
+    <img src="https://img.shields.io/badge/RELEASE-v1.0.0--BETA.4-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Release" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/LICENSE-MIT-3b82f6?style=for-the-badge&logo=opensourceinitiative&logoColor=white" alt="MIT License" />
+  </a>
+  <a href="CONTRIBUTING.md">
+    <img src="https://img.shields.io/badge/CONTRIBUTORS-WELCOME-8b5cf6?style=for-the-badge&logo=git&logoColor=white" alt="Contributors Welcome" />
   </a>
   <img src="https://img.shields.io/badge/STATUS-ACTIVE_TERMINAL-06b6d4?style=for-the-badge&logo=gnubash&logoColor=white" alt="Status" />
   <img src="https://img.shields.io/badge/PLATFORM-WINDOWS_%7C_MAC_%7C_LINUX-f59e0b?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" />
@@ -34,7 +40,7 @@
 | Module | Badge | Capabilities |
 | :--- | :--- | :--- |
 | **Isolated Notebooks** | ![RAG](https://img.shields.io/badge/VECTOR_ISOLATED-10b981?style=flat-square) | Separate workspaces per subject with independent PDF libraries, Qdrant vector indexes, chat logs, and pinned Studio Notes. |
-| **Local RAG + OCR** | ![OCR](https://img.shields.io/badge/PYMUPDF_+_RAPIDOCR-3b82f6?style=flat-square) | Parses native text PDFs and scanned pages automatically and indexes them locally via FastEmbed & Qdrant. |
+| **Local RAG + OCR** | ![OCR](https://img.shields.io/badge/PYMUPDF_+_RAPIDOCR-3b82f6?style=flat-square) | Parses native text PDFs and scanned pages automatically and indexes them locally via Ollama (`nomic-embed-text`) & Qdrant. |
 | **Hybrid Web Expansion** | ![Web](https://img.shields.io/badge/KEYLESS_DDGS-f97316?style=flat-square) | Toggle `WEB: ON` or click `WEB EXPAND` on any generated answer to pull live web context from extracted concepts. |
 | **Exam Arena** | ![Quiz](https://img.shields.io/badge/MCQ_SIMULATOR-a855f7?style=flat-square) | Generates multi-question MCQs with instant grading, score breakdown, and page-cited explanations. |
 | **Cartridge Switcher** | ![Models](https://img.shields.io/badge/OLLAMA_HOTSWAP-eab308?style=flat-square) | Switch between or pull local Ollama models (`qwen2.5:3b`, etc.) directly inside the terminal header. |
@@ -46,11 +52,11 @@
 ### Option A: Windows 1-Click Installer (Zero Dependencies Required)
 No Python, Node.js, or manual Ollama setup needed.
 
-1. Open the **[Releases](../../releases)** page and download **`TARZ-Setup-v1.0.0-beta.2.exe`**.
-2. Run the setup wizard — if **Ollama** isn't already installed on your PC, the installer automatically downloads and configures it for you.
+1. Open the **[Releases](../../releases)** page and download **`TARZ-Setup-v1.0.0-beta.4.exe`**.
+2. Run the setup wizard — the built-in terminal setup automatically checks/installs **Ollama** and pulls **`qwen2.5:3b`** + **`nomic-embed-text`** for you.
 3. Launch **TARZ** from your Desktop or Start Menu (`http://127.0.0.1:8000` opens automatically).
 
-> **First Launch Note:** TARZ automatically starts the background Ollama service and pulls the default `qwen2.5:3b` cartridge (~2 GB) on initial boot. All notebooks, PDFs, and Qdrant indexes are stored locally in `%LOCALAPPDATA%\TARZ`.
+> **Storage Note:** All notebooks, uploaded PDFs, and local Qdrant vector indexes are stored privately on your machine in `%LOCALAPPDATA%\TARZ`.
 
 ---
 
@@ -62,16 +68,20 @@ No Python, Node.js, or manual Ollama setup needed.
 git clone [https://github.com/c0ugarclaw/TARZ.git](https://github.com/c0ugarclaw/TARZ.git)
 cd TARZ
 
-# 1. Install Python dependencies
+# 1. Pull required local Ollama models
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+
+# 2. Install Python dependencies
 python -m venv .venv
 # Windows: .\.venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Build the React frontend
+# 3. Build the React frontend
 cd frontend
 npm install
 npm run build
 cd ..
 
-# 3. Boot TARZ (auto-starts Ollama & pulls qwen2.5:3b if missing)
+# 4. Boot TARZ
 python launcher.py
