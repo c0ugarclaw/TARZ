@@ -36,21 +36,62 @@ import {
   RotateCcw,
   Award,
   Globe,
+  Image as ImageIcon,
+  ZoomIn,
 } from 'lucide-react';
 import { sfx } from './sound';
 import MatrixLoader from './MatrixLoader';
 
+const BASE_MODEL_ID = 'qwen2.5:3b';
+
 const NOTEBOOK_WELCOME_MSG = {
   role: 'assistant',
   content:
-    '### NOTEBOOK CONTEXT READY\n- **Isolated Workspace:** Upload PDFs into this notebook and ask exam questions below.\n- **Web Expansion:** Toggle **WEB** in the prompt bar or hit **WEB EXPAND** on any answer to pull live web context from its concepts.\n- **Exam Simulator:** Switch to **EXAM QUIZ** in the workspace bar to test yourself with graded MCQs.',
+    '### NOTEBOOK CONTEXT READY\n- **Isolated Workspace:** Upload PDFs into this notebook and ask exam questions below.\n- **Visual Page Previews:** Cited PDF pages automatically render as zoomable diagrams/page images below each answer.\n- **Web Expansion:** Toggle **WEB** in the prompt bar or hit **WEB EXPAND** on any answer to pull live web context.\n- **Exam Simulator:** Switch to **EXAM QUIZ** in the workspace bar to test yourself with graded MCQs.',
   sources: [],
+  pageRefs: [],
 };
 
 const NOTEBOOK_PROMPTS = [
   'Summarize the core concepts in bullet points',
   'Create a clean formula & definition sheet',
   'Highlight the highest-yield exam topics with page numbers',
+];
+
+const DEFAULT_MODELS = [
+  {
+    id: 'qwen2.5:3b',
+    name: 'Qwen 2.5 (3B)',
+    tag: 'FAST',
+    size: '1.9 GB',
+    description: 'Fast, balanced local model ideal for rapid study Q&A and MCQs.',
+    installed: true,
+    is_base: true,
+  },
+  {
+    id: 'llama3.2:3b',
+    name: 'Llama 3.2 (3B)',
+    tag: 'COMPACT',
+    size: '2.0 GB',
+    description: "Meta's lightweight instruction model for crisp summaries.",
+    installed: false,
+  },
+  {
+    id: 'qwen2.5:7b',
+    name: 'Qwen 2.5 (7B)',
+    tag: 'PRO',
+    size: '4.7 GB',
+    description: 'Higher reasoning accuracy for complex math, science, and formulas.',
+    installed: false,
+  },
+  {
+    id: 'deepseek-r1:7b',
+    name: 'DeepSeek-R1 (7B)',
+    tag: 'REASONING',
+    size: '4.7 GB',
+    description: 'Step-by-step chain-of-thought reasoning for tough exam problems.',
+    installed: false,
+  },
 ];
 
 const KATEX_OPTIONS = {
@@ -108,13 +149,17 @@ export default function App() {
   const [notebooks, setNotebooks] = useState(() => {
     const saved = localStorage.getItem('tarz_notebooks_v2');
     if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.length > 0) return parsed;
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch {
+        // Fallback to default notebook if localStorage is corrupted
+      }
     }
     return [makeDefaultNotebook()];
   });
   const [activeNotebookId, setActiveNotebookId] = useState(() => {
-    return localStorage.getItem('tarz_active_nb') || notebooks[0].id;
+    return localStorage.getItem('tarz_active_nb') || 'nb_default';
   });
   const [nbMenuOpen, setNbMenuOpen] = useState(false);
   const [newNbModalOpen, setNewNbModalOpen] = useState(false);
@@ -124,15 +169,17 @@ export default function App() {
     notebooks.find((n) => n.id === activeNotebookId) || notebooks[0];
 
   // Models & Settings
-  const [models, setModels] = useState([
-    { id: 'qwen2.5:3b', name: 'Qwen 2.5 (3B)', tag: 'FAST', size: '1.9 GB', installed: true },
-  ]);
-  const [selectedModel, setSelectedModel] = useState('qwen2.5:3b');
+  const [models, setModels] = useState(DEFAULT_MODELS);
+  const [selectedModel, setSelectedModel] = useState(BASE_MODEL_ID);
   const [temperature, setTemperature] = useState(0.2);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pullingModel, setPullingModel] = useState(null);
   const [pullProgress, setPullProgress] = useState(0);
+  const [deletingModel, setDeletingModel] = useState(null);
+
+  // Lightbox Modal for Cited PDF Page Images
+  const [previewPage, setPreviewPage] = useState(null);
 
   // Layout & Sub-Tabs
   const [leftOpen, setLeftOpen] = useState(true);
@@ -192,7 +239,7 @@ export default function App() {
   const fetchSources = (nbId = activeNotebook.id) => {
     fetch(`/api/sources?notebook_id=${encodeURIComponent(nbId)}`)
       .then((r) => r.json())
-      .then((d) => setSources(d.sources || []))
+      .then((d) => setSources(Array.isArray(d.sources) ? d.sources : []))
       .catch(() => setSources([]));
   };
 
@@ -200,11 +247,13 @@ export default function App() {
     fetch('/api/models')
       .then((r) => r.json())
       .then((d) => {
-        if (d.models?.length) {
+        if (Array.isArray(d.models) && d.models.length > 0) {
           setModels(d.models);
           const installed = d.models.filter((m) => m.installed);
           if (installed.length && !installed.some((m) => m.id === selectedModel)) {
-            setSelectedModel(installed[0].id);
+            setSelectedModel(
+              installed.some((m) => m.id === BASE_MODEL_ID) ? BASE_MODEL_ID : installed[0].id
+            );
           }
         }
       })
@@ -243,6 +292,11 @@ export default function App() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeChat?.messages]);
+
+  const buildPageImageUrl = (notebookId, filename, page) =>
+    `/api/page-image?notebook_id=${encodeURIComponent(notebookId)}&filename=${encodeURIComponent(
+      filename
+    )}&page=${page}`;
 
   const handleCreateNotebook = (e) => {
     e.preventDefault();
@@ -287,6 +341,10 @@ export default function App() {
         body: JSON.stringify({ model: modelId }),
       });
 
+      if (!res.ok || !res.body) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -296,20 +354,55 @@ export default function App() {
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
-        buffer = lines.pop();
+        buffer = lines.pop() || '';
 
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
-          const evt = JSON.parse(line.slice(6));
-          if (evt.percent) setPullProgress(evt.percent);
+          try {
+            const evt = JSON.parse(line.slice(6));
+            if (typeof evt.percent === 'number') setPullProgress(evt.percent);
+          } catch {
+            // Skip malformed SSE line
+          }
         }
       }
       refreshModels();
       setSelectedModel(modelId);
       sfx.playSuccess();
+    } catch (err) {
+      console.error('Model pull failed:', err);
     } finally {
       setPullingModel(null);
       setPullProgress(0);
+    }
+  };
+
+  const deleteModel = async (e, modelId) => {
+    e.stopPropagation();
+    const isBase = modelId === BASE_MODEL_ID || modelId.startsWith(`${BASE_MODEL_ID}:`);
+    if (isBase || deletingModel || pullingModel) return;
+    if (!window.confirm(`Delete model "${modelId}" from local Ollama storage?`)) return;
+
+    sfx.playClick();
+    setDeletingModel(modelId);
+    try {
+      const res = await fetch(`/api/models/${encodeURIComponent(modelId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}`);
+      }
+      if (selectedModel === modelId) {
+        setSelectedModel(BASE_MODEL_ID);
+      }
+      refreshModels();
+      sfx.playSuccess();
+    } catch (err) {
+      console.error('Model delete failed:', err);
+      alert(`Failed to delete ${modelId}: ${err.message}`);
+    } finally {
+      setDeletingModel(null);
     }
   };
 
@@ -385,7 +478,11 @@ export default function App() {
     updateNotebook(activeNotebook.id, (nb) => {
       const filtered = nb.chats.filter((c) => c.id !== chatId);
       if (filtered.length === 0) {
-        const fallback = { id: `c_${Date.now()}`, title: 'QUEST_01: EXAM PREP', messages: [NOTEBOOK_WELCOME_MSG] };
+        const fallback = {
+          id: `c_${Date.now()}`,
+          title: 'QUEST_01: EXAM PREP',
+          messages: [NOTEBOOK_WELCOME_MSG],
+        };
         return { ...nb, activeChatId: fallback.id, chats: [fallback] };
       }
       return {
@@ -456,7 +553,7 @@ export default function App() {
           messages: [
             ...c.messages,
             { role: 'user', content: q },
-            { role: 'assistant', content: '', sources: [] },
+            { role: 'assistant', content: '', sources: [], pageRefs: [] },
           ],
         };
       }),
@@ -478,6 +575,10 @@ export default function App() {
         signal: controller.signal,
       });
 
+      if (!res.ok || !res.body) {
+        throw new Error(`Server returned HTTP ${res.status}`);
+      }
+
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -488,19 +589,29 @@ export default function App() {
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
-        buffer = lines.pop();
+        buffer = lines.pop() || '';
 
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
-          const event = JSON.parse(line.slice(6));
+          let event;
+          try {
+            event = JSON.parse(line.slice(6));
+          } catch {
+            continue;
+          }
+
           if (event.type === 'sources') {
             updateCurrentMessages((msgs) => {
               const copy = [...msgs];
-              copy[copy.length - 1] = { ...copy[copy.length - 1], sources: event.sources };
+              copy[copy.length - 1] = {
+                ...copy[copy.length - 1],
+                sources: Array.isArray(event.sources) ? event.sources : [],
+                pageRefs: Array.isArray(event.page_refs) ? event.page_refs : [],
+              };
               return copy;
             });
           } else if (event.type === 'token') {
-            fullText += event.content;
+            fullText += event.content || '';
 
             const recentLines = fullText
               .split('\n')
@@ -534,12 +645,28 @@ export default function App() {
           }
         }
       }
-      sfx.playSuccess();
+
+      if (!fullText.trim()) {
+        updateCurrentMessages((msgs) => {
+          const copy = [...msgs];
+          copy[copy.length - 1] = {
+            ...copy[copy.length - 1],
+            content:
+              '- *[NO RESPONSE GENERATED — CHECK THAT OLLAMA IS RUNNING AND THE SELECTED MODEL IS INSTALLED]*',
+          };
+          return copy;
+        });
+      } else {
+        sfx.playSuccess();
+      }
     } catch (err) {
       if (err.name !== 'AbortError') {
         updateCurrentMessages((msgs) => {
           const copy = [...msgs];
-          copy[copy.length - 1] = { ...copy[copy.length - 1], content: `- **ERROR:** ${err.message}` };
+          copy[copy.length - 1] = {
+            ...copy[copy.length - 1],
+            content: `- **ERROR:** ${err.message}`,
+          };
           return copy;
         });
       }
@@ -793,6 +920,7 @@ export default function App() {
               onClick={() => {
                 sfx.playClick();
                 setModelMenuOpen(!modelMenuOpen);
+                if (!modelMenuOpen) refreshModels();
               }}
               disabled={loading || quizLoading}
               className={`flex items-center gap-2 px-3 py-1.5 pixel-btn font-pixel-ui text-xs cursor-pointer ${t.surface} ${t.hover}`}
@@ -817,11 +945,17 @@ export default function App() {
                 <div className="space-y-1.5 max-h-80 overflow-y-auto">
                   {models.map((m) => {
                     const isPulling = pullingModel === m.id;
+                    const isDeleting = deletingModel === m.id;
+                    const isBase =
+                      m.is_base ||
+                      m.id === BASE_MODEL_ID ||
+                      m.id.startsWith(`${BASE_MODEL_ID}:`);
+
                     return (
                       <div
                         key={m.id}
                         onClick={() => {
-                          if (m.installed) {
+                          if (m.installed && !isDeleting) {
                             sfx.playToggle();
                             setSelectedModel(m.id);
                             setModelMenuOpen(false);
@@ -836,9 +970,14 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <span className="font-pixel-ui text-xs font-bold truncate">{m.name || m.id}</span>
-                            {m.tag && (
+                            {isBase && (
+                              <span className={`font-pixel-ui text-[9px] px-1.5 py-0.5 border shrink-0 ${t.pill}`}>
+                                BASE
+                              </span>
+                            )}
+                            {!isBase && m.tag && (
                               <span className={`font-pixel-ui text-[9px] px-1.5 py-0.5 border shrink-0 ${t.pill}`}>
                                 {m.tag}
                               </span>
@@ -846,9 +985,27 @@ export default function App() {
                           </div>
 
                           {m.installed ? (
-                            m.id === selectedModel && <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {m.id === selectedModel && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                              {!isBase && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => deleteModel(e, m.id)}
+                                  disabled={isDeleting || !!pullingModel}
+                                  title={`Delete ${m.id}`}
+                                  className="p-1 text-rose-500 hover:bg-rose-600/20 border border-transparent hover:border-rose-500/50 cursor-pointer"
+                                >
+                                  {isDeleting ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
                           ) : (
                             <button
+                              type="button"
                               onClick={(e) => pullNewModel(e, m.id)}
                               disabled={!!pullingModel}
                               className="flex items-center gap-1 px-2 py-1 bg-emerald-700 hover:bg-emerald-600 text-white font-pixel-ui text-[10px] border border-emerald-300 shrink-0 cursor-pointer"
@@ -1110,7 +1267,6 @@ export default function App() {
               <span>SETTINGS</span>
             </button>
 
-            {/* 16-BIT BIOS CARTRIDGE WATERMARK */}
             <div className="pt-1 text-center select-none">
               <span className={`font-pixel-ui text-[9px] tracking-widest uppercase opacity-65 ${t.muted}`}>
                 SYS // MADE BY <span className="text-emerald-500 font-bold">C0UGARCLAW</span>
@@ -1181,9 +1337,11 @@ export default function App() {
 
                   {activeChat.messages.map((msg, idx) => {
                     const isThinkingThis = loading && idx === activeChat.messages.length - 1 && !msg.content;
-                    const prevUserPrompt = idx > 0 && activeChat.messages[idx - 1]?.role === 'user'
-                      ? activeChat.messages[idx - 1].content
-                      : '';
+                    const isStreamingThis = loading && idx === activeChat.messages.length - 1;
+                    const prevUserPrompt =
+                      idx > 0 && activeChat.messages[idx - 1]?.role === 'user'
+                        ? activeChat.messages[idx - 1].content
+                        : '';
                     return (
                       <div
                         key={idx}
@@ -1207,9 +1365,66 @@ export default function App() {
                                 >
                                   {formatMath(msg.content)}
                                 </ReactMarkdown>
-                                {loading && idx === activeChat.messages.length - 1 && (
+                                {isStreamingThis && (
                                   <span className="inline-block w-2 h-4 ml-1 align-middle bg-emerald-500 animate-pixel-cursor" />
                                 )}
+                              </div>
+                            )}
+
+                            {/* CITED PDF PAGE PREVIEWS (DIAGRAMS / FIGURES) */}
+                            {msg.pageRefs?.length > 0 && (
+                              <div
+                                className={`mt-4 pt-3 border-t-2 ${
+                                  darkMode ? 'border-zinc-700/80' : 'border-stone-300'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 mb-2 font-pixel-ui text-[10px] text-emerald-500">
+                                  <ImageIcon className="w-3.5 h-3.5" />
+                                  <span>CITED PDF PAGES ({msg.pageRefs.length}) — CLICK TO ZOOM</span>
+                                </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                  {msg.pageRefs.map((ref, pIdx) => {
+                                    const imgUrl = buildPageImageUrl(
+                                      activeNotebook.id,
+                                      ref.source,
+                                      ref.page
+                                    );
+                                    return (
+                                      <button
+                                        key={`${ref.source}-${ref.page}-${pIdx}`}
+                                        type="button"
+                                        onClick={() => {
+                                          sfx.playClick();
+                                          setPreviewPage({
+                                            url: imgUrl,
+                                            source: ref.source,
+                                            page: ref.page,
+                                          });
+                                        }}
+                                        className={`group/img relative border-2 overflow-hidden text-left cursor-pointer transition ${
+                                          darkMode
+                                            ? 'border-zinc-700 hover:border-emerald-500 bg-zinc-950'
+                                            : 'border-stone-400 hover:border-emerald-700 bg-white'
+                                        }`}
+                                      >
+                                        <div className="relative h-32 overflow-hidden bg-white">
+                                          <img
+                                            src={imgUrl}
+                                            alt={`${ref.source} page ${ref.page}`}
+                                            loading="lazy"
+                                            className="w-full h-full object-cover object-top group-hover/img:scale-105 transition-transform"
+                                          />
+                                          <span className="absolute top-1.5 right-1.5 p-1 bg-zinc-950/80 text-emerald-400 border border-emerald-500/50 opacity-0 group-hover/img:opacity-100 transition-opacity">
+                                            <ZoomIn className="w-3 h-3" />
+                                          </span>
+                                        </div>
+                                        <div className="px-2 py-1 font-pixel-ui text-[9px] truncate">
+                                          {ref.source} · p.{ref.page}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             )}
 
@@ -1237,7 +1452,7 @@ export default function App() {
                                       onClick={() => {
                                         const boldTerms = [...msg.content.matchAll(/\*\*([^*]+)\*\*/g)]
                                           .map((m) => m[1].trim())
-                                          .filter((t) => t.length > 2 && !t.includes('$'))
+                                          .filter((term) => term.length > 2 && !term.includes('$'))
                                           .slice(0, 5);
                                         const fallbackSnippet = msg.content
                                           .replace(/[#*_`$\\]/g, ' ')
@@ -1370,7 +1585,6 @@ export default function App() {
                     </form>
                   </div>
 
-                  {/* SUBTLE TERMINAL SIGNATURE WATERMARK */}
                   <div className="flex items-center justify-between px-1 select-none">
                     <span className={`font-pixel-ui text-[9px] tracking-wider opacity-55 ${t.muted}`}>
                       MODE: {webSearch ? 'HYBRID [PDF + DUCKDUCKGO WEB]' : 'ISOLATED [PDF ONLY]'}
@@ -1682,6 +1896,42 @@ export default function App() {
         </aside>
       </div>
 
+      {/* PDF PAGE LIGHTBOX MODAL */}
+      {previewPage && (
+        <div
+          onClick={() => setPreviewPage(null)}
+          className="fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4 animate-pixel-pop"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`max-w-4xl w-full max-h-[92vh] pixel-box flex flex-col overflow-hidden ${t.dropdown}`}
+          >
+            <div className="px-4 py-2.5 border-b-2 border-stone-500/40 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <ImageIcon className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span className="font-pixel-ui text-xs font-bold truncate">
+                  {previewPage.source} — PAGE {previewPage.page}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPage(null)}
+                className={`p-1 border cursor-pointer ${t.surface}`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-4 bg-zinc-950 flex justify-center">
+              <img
+                src={previewPage.url}
+                alt={`${previewPage.source} page ${previewPage.page}`}
+                className="max-w-full h-auto shadow-2xl bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* NEW NOTEBOOK MODAL */}
       {newNbModalOpen && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4 animate-pixel-pop">
@@ -1773,7 +2023,7 @@ export default function App() {
                 }}
                 className={`w-full border-2 px-3 py-2 text-xs focus:outline-none ${t.surface}`}
               >
-                {installedModels.map((m) => (
+                {(installedModels.length ? installedModels : models).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name || m.id}
                   </option>

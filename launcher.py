@@ -1,89 +1,54 @@
 import os
-import shutil
-import subprocess
 import socket
+import sys
 import threading
 import time
-import urllib.request
-import json
 import webbrowser
+
+# Must happen BEFORE importing uvicorn or backend when frozen with console=False
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 import uvicorn
+from backend.config import settings
 
 
-def find_ollama_exe() -> str | None:
-    found = shutil.which("ollama")
-    if found:
-        return found
-
-    candidates = [
-        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama.exe"),
-        r"C:\Program Files\Ollama\ollama.exe",
-    ]
-    for path in candidates:
-        if os.path.isfile(path):
-            return path
-    return None
+def _is_port_in_use(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex((host, port)) == 0
 
 
-def is_port_open(host: str, port: int) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=0.5):
-            return True
-    except OSError:
-        return False
-
-
-def bootstrap_ollama(default_model: str = "qwen2.5:3b"):
-    ollama_bin = find_ollama_exe()
-    if not ollama_bin:
-        return
-
-    # 1. Start Ollama daemon if not already running
-    if not is_port_open("127.0.0.1", 11434):
-        creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.Popen(
-            [ollama_bin, "serve"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=creation_flags,
-        )
-        for _ in range(20):
-            if is_port_open("127.0.0.1", 11434):
-                break
-            time.sleep(0.5)
-
-    # 2. Check if any models exist; if empty, auto-pull qwen2.5:3b in background
-    try:
-        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            if not data.get("models"):
-                print(f"[TARZ] First-time setup: pulling {default_model} in background...")
-                creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                subprocess.Popen(
-                    [ollama_bin, "pull", default_model],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    creationflags=creation_flags,
-                )
-    except Exception:
-        pass
-
-
-def wait_and_open_browser(host: str, port: int):
-    url = f"http://{host}:{port}"
-    for _ in range(40):
-        if is_port_open(host, port):
+def _open_browser_when_ready(url: str, host: str, port: int) -> None:
+    for _ in range(50):
+        if _is_port_in_use(host, port):
             webbrowser.open(url)
             return
-        time.sleep(0.5)
+        time.sleep(0.2)
+
+
+def main() -> None:
+    url = f"http://{settings.host}:{settings.port}"
+
+    if _is_port_in_use(settings.host, settings.port):
+        webbrowser.open(url)
+        return
+
+    threading.Thread(
+        target=_open_browser_when_ready,
+        args=(url, settings.host, settings.port),
+        daemon=True,
+    ).start()
+
+    uvicorn.run(
+        "backend.main:app",
+        host=settings.host,
+        port=settings.port,
+        log_config=None,
+    )
 
 
 if __name__ == "__main__":
-    threading.Thread(target=bootstrap_ollama, args=("qwen2.5:3b",), daemon=True).start()
-
-    host = "127.0.0.1"
-    port = 8000
-    threading.Thread(target=wait_and_open_browser, args=(host, port), daemon=True).start()
-
-    from app import app
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    main()

@@ -1,20 +1,20 @@
 [Setup]
 AppName=TARZ
-AppVersion=1.0.0-beta.4
+AppVersion=1.0.0-beta.5
 AppPublisher=C0UGARCLAW
 DefaultDirName={autopf}\TARZ
 DefaultGroupName=TARZ
-SetupIconFile=assets\tarz.ico
-WizardImageFile=assets\wizard_large.bmp
-WizardSmallImageFile=assets\wizard_small.bmp
+SetupIconFile=..\assets\tarz.ico
+WizardImageFile=..\assets\wizard_large.bmp
+WizardSmallImageFile=..\assets\wizard_small.bmp
 WizardImageStretch=yes
 WizardImageBackColor=$001B190D
 WizardSmallImageBackColor=$002A2812
 UninstallDisplayIcon={app}\tarz.ico
 Compression=lzma2/fast
 SolidCompression=yes
-OutputDir=dist_installer
-OutputBaseFilename=TARZ-Setup-v1.0.0-beta.4
+OutputDir=..\dist_installer
+OutputBaseFilename=TARZ-Setup-v1.0.0-beta.5
 WizardStyle=modern
 PrivilegesRequired=lowest
 
@@ -22,9 +22,11 @@ PrivilegesRequired=lowest
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "dist\TARZ\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "assets\tarz.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\TARZ\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\assets\tarz.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "setup_ollama_env.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\CONTRIBUTING.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\TARZ"; Filename: "{app}\TARZ.exe"; IconFilename: "{app}\tarz.ico"
