@@ -49,7 +49,7 @@
 
 ## Quick Start
 
-### Option A: Windows 1-Click Installer (Zero Dependencies Required)
+### Option A: Windows 1-Click Installer (Installs dependencies automatically)
 No Python, Node.js, or manual Ollama setup needed.
 
 1. Open the **[Releases](../../releases)** page and download **`TARZ-Setup-v1.0.0-beta.4.exe`**.
