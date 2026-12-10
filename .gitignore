@@ -13,6 +13,8 @@ dist/
 build/
 dist_installer/
 *.spec
+!TARZ.spec
+!packaging/TARZ.spec
 
 # Node / React Frontend
 frontend/node_modules/
