@@ -39,20 +39,12 @@ jobs:
 
       - name: Bundle Standalone EXE with PyInstaller
         run: |
-          pyinstaller --noconfirm --onedir --console `
-            --name "TARZ" `
-            --icon "assets/tarz.ico" `
-            --add-data "frontend/dist;frontend/dist" `
-            --hidden-import "models_registry" `
-            --collect-all "fastembed" `
-            --collect-all "rapidocr_onnxruntime" `
-            --collect-all "qdrant_client" `
-            launcher.py
+          pyinstaller --noconfirm --clean --distpath dist --workpath build packaging\TARZ.spec
 
       - name: Install Inno Setup & Compile Setup.exe
         run: |
           choco install innosetup -y
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss
 
       - name: Publish GitHub Release with Setup.exe
         uses: softprops/action-gh-release@v2
